@@ -13,9 +13,8 @@ type Matcher interface {
 func NewMatcher(hosts []string) Matcher {
 	var m hostMatcher
 	for _, host := range hosts {
-		host = strings.TrimSpace(host)
-		index := strings.Index(host, "/")
-		if index == -1 {
+		host, path, hasPath := splitHostPath(strings.TrimSpace(host))
+		if !hasPath {
 			match, err := newHostMatcher(host)
 			if err != nil {
 				continue
@@ -29,11 +28,11 @@ func NewMatcher(hosts []string) Matcher {
 				m.domainMatchers = append(m.domainMatchers, match)
 			}
 		} else {
-			match, err := newHostMatcher(host[:index])
+			match, err := newHostMatcher(host)
 			if err != nil {
 				continue
 			}
-			pathMatch := newPathMatcher(host[index+1:])
+			pathMatch := newPathMatcher(path)
 			switch match.(type) {
 			case allMatch:
 				m.ipAndPathMatchers = append(m.ipAndPathMatchers, hostAdnPathMatcher{
@@ -58,6 +57,24 @@ func NewMatcher(hosts []string) Matcher {
 		}
 	}
 	return &m
+}
+
+// splitHostPath splits a rule into its host and its path.
+// An IP address followed by a prefix length, such as 10.0.0.0/8, is a CIDR and stays the host,
+// so that only a slash after it starts the path.
+func splitHostPath(rule string) (host, path string, hasPath bool) {
+	index := strings.Index(rule, "/")
+	if index == -1 {
+		return rule, "", false
+	}
+	cidr, path, hasPath := rule, "", false
+	if next := strings.Index(rule[index+1:], "/"); next != -1 {
+		cidr, path, hasPath = rule[:index+1+next], rule[index+1+next+1:], true
+	}
+	if _, _, err := net.ParseCIDR(cidr); err == nil {
+		return cidr, path, hasPath
+	}
+	return rule[:index], rule[index+1:], true
 }
 
 type hostMatcher struct {

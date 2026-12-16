@@ -54,6 +54,55 @@ func Test_hostMatcher_Match(t *testing.T) {
 			match: "local.nohost",
 			want:  false,
 		},
+		{
+			rules: []string{
+				"10.0.0.0/8",
+			},
+			match: "10.1.2.3:443",
+			want:  true,
+		},
+		{
+			rules: []string{
+				"10.0.0.0/8",
+			},
+			match: "10.1.2.3",
+			want:  true,
+		},
+		{
+			rules: []string{
+				"10.0.0.0/8",
+			},
+			match: "11.1.2.3:443",
+			want:  false,
+		},
+		{
+			rules: []string{
+				"fd00::/8",
+			},
+			match: "[fd00::1]:443",
+			want:  true,
+		},
+		{
+			rules: []string{
+				"10.0.0.0/8/hello",
+			},
+			match: "10.1.2.3/hello",
+			want:  true,
+		},
+		{
+			rules: []string{
+				"10.0.0.0/8/hello",
+			},
+			match: "10.1.2.3/world",
+			want:  false,
+		},
+		{
+			rules: []string{
+				"10.1.2.3/hello",
+			},
+			match: "10.1.2.3/hello",
+			want:  true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
